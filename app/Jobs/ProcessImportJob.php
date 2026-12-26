@@ -16,6 +16,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Validator;
 
 class ProcessImportJob implements ShouldQueue
 {
@@ -51,6 +52,7 @@ class ProcessImportJob implements ShouldQueue
                     $mapped = $this->mapRow($row, $batch->mapping ?? []);
                     $custom = $mapped['custom_fields'] ?? [];
                     unset($mapped['custom_fields']);
+                    $mapped = $this->validateRow($batch->entity_type, $mapped);
                     $mapped['custom_fields'] = $customFields->validateAndNormalise($batch->entity_type, $custom);
                     $database->transaction(fn () => $model::create($mapped));
                     $processed++;
@@ -71,6 +73,30 @@ class ProcessImportJob implements ShouldQueue
         }
     }
 
+    /**
+     * Applies the same limits as the API requests. Empty cells are dropped so database defaults apply.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function validateRow(string $entityType, array $values): array
+    {
+        $rules = [
+            'first_name' => [$entityType === 'contacts' ? 'required' : 'nullable', 'string', 'max:120'],
+            'last_name' => ['nullable', 'string', 'max:120'],
+            'name' => [$entityType === 'organizations' ? 'required' : 'nullable', 'string', 'max:190'],
+            'legal_name' => ['nullable', 'string', 'max:190'],
+            'email' => ['nullable', 'email:rfc', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'website' => ['nullable', 'url', 'max:255'],
+            'source' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'score' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ];
+
+        return array_filter(Validator::make($values, $rules)->validate(), fn (mixed $value): bool => $value !== null);
+    }
+
     private function mapRow(array $row, array $mapping): array
     {
         $mapped = [];
@@ -79,6 +105,7 @@ class ProcessImportJob implements ShouldQueue
                 continue;
             }
             $value = $row[$column] ?? null;
+            $value = is_string($value) && trim($value) === '' ? null : $value;
             if (str_starts_with((string) $target, 'custom_fields.')) {
                 $mapped['custom_fields'][substr((string) $target, 14)] = $value;
             } elseif (in_array($target, ['first_name', 'last_name', 'email', 'phone', 'source', 'name', 'legal_name', 'website', 'status', 'score'], true)) {

@@ -9,7 +9,7 @@ use ZipArchive;
 
 final class TabularFileParser
 {
-    /** @return \Generator<int, array<string, string>> */
+    /** @return \Generator<int, array<string, string|null>> */
     public function rows(string $disk, string $path, string $extension): \Generator
     {
         $extension = strtolower($extension);
@@ -56,7 +56,7 @@ final class TabularFileParser
         fclose($stream);
     }
 
-    /** @return \Generator<int, array<string, string>> */
+    /** @return \Generator<int, array<string, string|null>> */
     private function xlsxRows(string $file): \Generator
     {
         $zip = new ZipArchive;
@@ -89,17 +89,26 @@ final class TabularFileParser
                 if ((string) $cell['t'] === 's') {
                     $value = $sharedStrings[(int) $value] ?? '';
                 }
+                if ((string) $cell['t'] === 'inlineStr') {
+                    $value = implode('', array_map('strval', $cell->xpath('.//*[local-name()="t"]') ?: []));
+                }
                 $values[$column] = $value;
             }
             $rows[] = $values;
         }
         $zip->close();
 
-        $headers = array_map(fn ($value) => trim((string) $value), array_values($rows[0] ?? []));
+        $headers = array_filter(array_map(fn ($value) => trim((string) $value), $rows[0] ?? []), fn (string $header): bool => $header !== '');
         foreach (array_slice($rows, 1) as $row) {
-            $row = array_values($row);
-            $row = array_pad($row, count($headers), null);
-            yield array_combine($headers, array_slice($row, 0, count($headers))) ?: [];
+            if (array_filter($row, fn (string $value): bool => $value !== '') === []) {
+                continue;
+            }
+            // Empty cells are omitted from the sheet, so match values by column and not by order.
+            $values = [];
+            foreach ($headers as $column => $header) {
+                $values[$header] = $row[$column] ?? null;
+            }
+            yield $values;
         }
     }
 
