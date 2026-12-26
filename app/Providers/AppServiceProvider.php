@@ -13,6 +13,7 @@ use App\Events\TaskCompleted;
 use App\Events\TimelineEventRecorded;
 use App\Listeners\DispatchAutomation;
 use App\Listeners\DispatchLeadQualification;
+use App\Listeners\DispatchWebhooks;
 use App\Listeners\QueueAcceptedQuoteToErp;
 use App\Listeners\StopSequencesFromMeeting;
 use App\Listeners\StopSequencesFromTimeline;
@@ -142,6 +143,7 @@ use App\Services\Messaging\SmsMessageTransport;
 use App\Services\Messaging\WebChatMessageTransport;
 use App\Services\Messaging\WhatsAppMessageTransport;
 use App\Support\TenantContext;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
@@ -300,6 +302,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay(1000)->by((string) $request->route('basePublicId').'|'.$request->ip()),
         ]);
 
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.frontend_url'), '/')
+            .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+
         Event::listen(ContactCreated::class, DispatchAutomation::class);
         Event::listen(LeadCreated::class, DispatchAutomation::class);
         Event::listen(LeadCaptured::class, DispatchLeadQualification::class);
@@ -309,5 +314,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MeetingBooked::class, StopSequencesFromMeeting::class);
         Event::listen(QuoteAccepted::class, DispatchAutomation::class);
         Event::listen(QuoteAccepted::class, QueueAcceptedQuoteToErp::class);
+        foreach ([ContactCreated::class, LeadCreated::class, DealStageChanged::class, TaskCompleted::class, QuoteAccepted::class] as $event) {
+            Event::listen($event, DispatchWebhooks::class);
+        }
     }
 }

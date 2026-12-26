@@ -9,19 +9,14 @@ use App\Events\QuoteAccepted;
 use App\Events\TaskCompleted;
 use App\Jobs\RunAutomationJob;
 use App\Models\Automation;
+use App\Support\DomainEventSubject;
 use App\Support\TenantContext;
 
 class DispatchAutomation
 {
     public function handle(ContactCreated|LeadCreated|DealStageChanged|TaskCompleted|QuoteAccepted $event): void
     {
-        $model = match (true) {
-            $event instanceof ContactCreated => $event->contact,
-            $event instanceof LeadCreated => $event->lead,
-            $event instanceof TaskCompleted => $event->task,
-            $event instanceof QuoteAccepted => $event->quote,
-            default => $event->deal,
-        };
+        $model = DomainEventSubject::of($event);
 
         $tenantId = (int) $model->tenant_id;
         $context = app(TenantContext::class);

@@ -2,11 +2,9 @@
 
 namespace App\Services;
 
-use App\Jobs\DeliverWebhookJob;
 use App\Models\Automation;
 use App\Models\Task;
 use App\Models\TenantUser;
-use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +14,8 @@ use Illuminate\Support\Str;
 
 final class WorkflowEngine
 {
+    public function __construct(private readonly WebhookDispatcher $webhooks) {}
+
     public function run(Automation $automation, Model $model): void
     {
         $config = $automation->config ?? [];
@@ -137,16 +137,6 @@ final class WorkflowEngine
         if ($endpoint === null) {
             return;
         }
-        $payload = ['event' => 'automation.triggered', 'data' => ['type' => $model->getMorphClass(), 'id' => $model->getKey()]];
-        $signature = hash_hmac('sha256', json_encode($payload, JSON_THROW_ON_ERROR), $endpoint->secret);
-        $delivery = WebhookDelivery::create([
-            'webhook_endpoint_id' => $endpoint->id,
-            'event' => 'automation.triggered',
-            'event_id' => (string) Str::uuid(),
-            'payload' => $payload,
-            'signature' => $signature,
-            'status' => 'pending',
-        ]);
-        DeliverWebhookJob::dispatch((int) $delivery->tenant_id, (int) $delivery->id)->onQueue('integrations');
+        $this->webhooks->dispatch($endpoint, 'automation.triggered', (string) Str::uuid(), $model);
     }
 }

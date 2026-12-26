@@ -38,16 +38,19 @@ class DeliverWebhookJob implements ShouldQueue
             if (! UrlSafety::isPublic($delivery->endpoint->url)) {
                 throw new \RuntimeException('Webhook endpoint is not a public URL.');
             }
+            // jsonb does not keep key order, so sign the body as it is sent and not as it was queued.
+            $body = json_encode($delivery->payload, JSON_THROW_ON_ERROR);
+            $delivery->update(['signature' => hash_hmac('sha256', $body, $delivery->endpoint->secret)]);
             $response = Http::timeout(15)
                 ->connectTimeout(5)
                 ->withOptions(['allow_redirects' => false])
                 ->withHeaders([
-                    'Content-Type' => 'application/json',
                     'X-CRM-Event' => $delivery->event,
                     'X-CRM-Signature' => $delivery->signature,
                     'X-CRM-Delivery-ID' => (string) $delivery->id,
                 ])
-                ->post($delivery->endpoint->url, $delivery->payload);
+                ->withBody($body, 'application/json')
+                ->post($delivery->endpoint->url);
 
             $delivery->update([
                 'status' => $response->successful() ? 'delivered' : 'failed',
