@@ -76,6 +76,10 @@ La fase API-6 está documentada en [docs/15-API-6-MARKETING-SEGMENTOS-CONSENTIMI
 
 El primer bloque de API-7 está documentado en [docs/16-API-7-1-TICKETS-SLA.md](docs/16-API-7-1-TICKETS-SLA.md). Incluye soporte interno, estados de ticket, comentarios sin envío implícito, calendarios y políticas SLA, snapshots inmutables y escalaciones al equipo. La base de conocimiento se documenta en [docs/17-API-7-2-KNOWLEDGE-BASE.md](docs/17-API-7-2-KNOWLEDGE-BASE.md): añade revisiones inmutables, publicación y lectura pública UUID sin slugs. Portal, Customer Success y encuestas siguen pendientes.
 
+Los endpoints de webhook reciben los eventos indicados en `events`: `contact.created`, `lead.created`, `deal.stage_changed`, `task.completed` y `quote.accepted`. La cabecera `X-CRM-Signature` es el HMAC-SHA256 del cuerpo recibido, sin volver a serializarlo.
+
+El correo de recuperación de contraseña enlaza a `{FRONTEND_URL}/reset-password` con `token` y `email` en la query.
+
 Las respuestas exitosas tienen data y meta; los errores tienen message y errors.
 
 ## Producción

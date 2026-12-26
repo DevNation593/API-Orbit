@@ -43,6 +43,8 @@ La lógica CRM depende de `EmailProviderInterface`, no de un proveedor concreto:
 - Microsoft envía mediante Graph `sendMail` y sincroniza incrementalmente con enlaces delta opacos.
 - SMTP envía con Symfony Mailer. IMAP recibe por UID cuando `ext-imap` está instalada.
 
+Los tokens de acceso de Google y Microsoft caducan. Para renovarlos automáticamente, la integración necesita `client_id`, `client_secret` y `refresh_token` en `credentials`; sin `refresh_token` se usa el token guardado hasta que el proveedor lo rechace. El vencimiento se guarda en `settings.token_expires_at`. En Microsoft, `settings.directory_id` indica el directorio cuando la aplicación no es multitenant (por defecto `common`).
+
 Los cursores de sincronización, credenciales y tokens se cifran con el cifrado de atributos de Laravel. Los cursores URL aceptan únicamente hosts HTTPS oficiales para evitar SSRF. La sincronización puede solicitarse con `POST /email/accounts/{id}/sync` y también corre cada cinco minutos mediante `inbox:sync-email`.
 
 Los mensajes entrantes se deduplican por cuenta/canal e ID externo, reconstruyen conversaciones por thread, enlazan contactos por correo normalizado, sanitizan HTML y almacenan adjuntos en el disco configurado. Gmail y Microsoft limitan cada adjunto a 25 MiB por defecto.

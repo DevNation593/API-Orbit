@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EntityDefinition;
+use App\Support\CaseInsensitiveLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -51,11 +52,7 @@ final class DynamicRecordQuery
         }
 
         if ($search = trim((string) $request->input('search', ''))) {
-            $expression = $this->jsonExpression();
-            $query->whereRaw(
-                $this->driver() === 'pgsql' ? "$expression::text ILIKE ?" : "$expression LIKE ?",
-                ['%'.addcslashes($search, '%_').'%'],
-            );
+            CaseInsensitiveLike::contains($query, $this->jsonExpression(), $search);
         }
 
         $sort = (string) $request->input('sort', 'created_at');
@@ -86,8 +83,8 @@ final class DynamicRecordQuery
         match ($operator) {
             'eq' => $query->whereRaw("$expression = ?", [$value]),
             'neq' => $query->whereRaw("$expression <> ?", [$value]),
-            'contains' => $query->whereRaw($this->textExpression($field).' LIKE ?', ['%'.addcslashes((string) $value, '%_').'%']),
-            'starts_with' => $query->whereRaw($this->textExpression($field).' LIKE ?', [addcslashes((string) $value, '%_').'%']),
+            'contains' => CaseInsensitiveLike::contains($query, $this->jsonExpression($field), (string) $value),
+            'starts_with' => CaseInsensitiveLike::startsWith($query, $this->jsonExpression($field), (string) $value),
             'gt' => $query->whereRaw("$expression > ?", [$value]),
             'gte' => $query->whereRaw("$expression >= ?", [$value]),
             'lt' => $query->whereRaw("$expression < ?", [$value]),
@@ -106,8 +103,8 @@ final class DynamicRecordQuery
         match ($operator) {
             'eq' => $query->where($column, '=', $value),
             'neq' => $query->where($column, '!=', $value),
-            'contains' => $query->where($column, 'like', '%'.addcslashes((string) $value, '%_').'%'),
-            'starts_with' => $query->where($column, 'like', addcslashes((string) $value, '%_').'%'),
+            'contains' => CaseInsensitiveLike::contains($query, $column, (string) $value),
+            'starts_with' => CaseInsensitiveLike::startsWith($query, $column, (string) $value),
             'gt' => $query->where($column, '>', $value),
             'gte' => $query->where($column, '>=', $value),
             'lt' => $query->where($column, '<', $value),
@@ -131,13 +128,6 @@ final class DynamicRecordQuery
         }
 
         return $expression;
-    }
-
-    private function textExpression(string $field): string
-    {
-        return $this->driver() === 'pgsql'
-            ? $this->jsonExpression($field)
-            : "CAST({$this->jsonExpression($field)} AS TEXT)";
     }
 
     private function jsonExpression(?string $field = null): string

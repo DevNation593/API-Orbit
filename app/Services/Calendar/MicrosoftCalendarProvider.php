@@ -5,6 +5,7 @@ namespace App\Services\Calendar;
 use App\Contracts\CalendarProviderInterface;
 use App\Models\CalendarConnection;
 use App\Models\MeetingBooking;
+use App\Services\Integrations\OAuthTokenManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -12,6 +13,8 @@ use RuntimeException;
 
 final class MicrosoftCalendarProvider implements CalendarProviderInterface
 {
+    public function __construct(private readonly OAuthTokenManager $tokens) {}
+
     public function key(): string
     {
         return 'microsoft';
@@ -93,7 +96,7 @@ final class MicrosoftCalendarProvider implements CalendarProviderInterface
         }
 
         return Http::acceptJson()
-            ->withToken((string) data_get($connection->integration->credentials, 'access_token'))->timeout(20);
+            ->withToken($this->tokens->accessToken($connection->integration))->timeout(20);
     }
 
     private function assertSuccessful(bool $successful, int $status, string $operation): void

@@ -37,10 +37,7 @@ final class QueryFilters
             $searchColumns = array_values(array_unique($allowed));
             $query->where(function (Builder $searchQuery) use ($searchColumns, $search): void {
                 foreach ($searchColumns as $column) {
-                    $searchQuery->orWhereRaw(
-                        'CAST('.$column.' AS TEXT) LIKE ?',
-                        ['%'.addcslashes($search, '%_').'%'],
-                    );
+                    CaseInsensitiveLike::contains($searchQuery, $column, $search, 'or');
                 }
             });
         }
@@ -63,8 +60,8 @@ final class QueryFilters
         match ($operator) {
             'eq' => $query->where($column, '=', $value),
             'neq' => $query->where($column, '!=', $value),
-            'contains' => $query->whereRaw('CAST('.$column.' AS TEXT) LIKE ?', ['%'.addcslashes((string) $value, '%_').'%']),
-            'starts_with' => $query->whereRaw('CAST('.$column.' AS TEXT) LIKE ?', [addcslashes((string) $value, '%_').'%']),
+            'contains' => CaseInsensitiveLike::contains($query, $column, (string) $value),
+            'starts_with' => CaseInsensitiveLike::startsWith($query, $column, (string) $value),
             'gt' => $query->where($column, '>', $value),
             'gte' => $query->where($column, '>=', $value),
             'lt' => $query->where($column, '<', $value),

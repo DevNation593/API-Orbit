@@ -57,7 +57,7 @@ La ampliación continuará dentro de la estructura existente (`app/Models`, `app
 | Importación y exportación | DONE | Procesamiento en jobs y seguimiento de estado. |
 | Automatizaciones base | PARTIAL | Motor, validación y jobs disponibles; faltan fórmulas, reglas avanzadas y biblioteca ampliada. |
 | Auditoría | DONE | Registro por tenant, actor, entidad, request e información antes/después. |
-| Webhooks salientes y entrantes | DONE | Firma, entregas, reintentos, idempotencia y rutas de ingreso. |
+| Webhooks salientes y entrantes | PARTIAL | Salientes completos: firma, suscripción por evento, entregas y reintentos. Los entrantes se validan y almacenan de forma idempotente, pero todavía no ejecutan ninguna acción. |
 | Catálogo de integraciones | PARTIAL | Configuración cifrada, conexión y health checks; faltan OAuth, sincronización y objetos de negocio por proveedor. |
 | OpenAPI y Postman | PARTIAL | Cubren la API existente; deben crecer con cada fase nueva. |
 
@@ -152,7 +152,7 @@ Dependencias: etiquetas y vistas guardadas requieren nuevas tablas tenant-scoped
 | Integration Hub | PARTIAL | Catálogo y lifecycle presentes; faltan OAuth, sync mappings, logs y reconciliación. |
 | Public API | PARTIAL | La REST API autenticada existe; faltan apps, scopes, cuotas y credenciales por aplicación. |
 | OAuth para terceros | MISSING | No hay authorization server, consent screen, grants ni revocación. |
-| Webhooks para terceros | DONE | Registro, firma, entrega, reintento e ingreso idempotente disponibles. |
+| Webhooks para terceros | PARTIAL | Registro, firma, entrega por evento y reintento disponibles; falta procesar los eventos entrantes. |
 | Developer Apps | MISSING | No hay modelo de apps, secretos rotables, scopes ni métricas. |
 
 ### API-10 — Capa de IA
