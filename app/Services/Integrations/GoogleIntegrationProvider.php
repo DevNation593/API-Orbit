@@ -6,6 +6,8 @@ use App\Models\Integration;
 
 final class GoogleIntegrationProvider extends AbstractIntegrationProvider
 {
+    public function __construct(private readonly OAuthTokenManager $tokens) {}
+
     public function key(): string
     {
         return 'google';
@@ -30,6 +32,10 @@ final class GoogleIntegrationProvider extends AbstractIntegrationProvider
                     'key' => 'access_token', 'target' => 'credentials', 'label' => 'Token de acceso OAuth',
                     'type' => 'password', 'required' => true,
                 ],
+                [
+                    'key' => 'refresh_token', 'target' => 'credentials', 'label' => 'Refresh token OAuth',
+                    'type' => 'password', 'required' => false,
+                ],
             ],
         ];
     }
@@ -40,13 +46,14 @@ final class GoogleIntegrationProvider extends AbstractIntegrationProvider
             'credentials.client_id' => ['nullable', 'string', 'max:1000'],
             'credentials.client_secret' => ['nullable', 'string', 'max:4000'],
             'credentials.access_token' => ['required', 'string', 'max:10000'],
+            'credentials.refresh_token' => ['nullable', 'string', 'max:10000'],
         ];
     }
 
     protected function checkHealth(Integration $integration): array
     {
         $response = $this->request()
-            ->withToken((string) data_get($integration->credentials, 'access_token'))
+            ->withToken($this->tokens->accessToken($integration))
             ->get('https://openidconnect.googleapis.com/v1/userinfo');
 
         return $this->healthResult(

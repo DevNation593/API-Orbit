@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Contracts\EmailProviderInterface;
 use App\Models\EmailAccount;
 use App\Models\Message;
+use App\Services\Integrations\OAuthTokenManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -14,6 +15,8 @@ use RuntimeException;
 
 final class MicrosoftEmailProvider implements EmailProviderInterface
 {
+    public function __construct(private readonly OAuthTokenManager $tokens) {}
+
     public function supports(string $provider): bool
     {
         return $provider === 'microsoft';
@@ -180,8 +183,8 @@ final class MicrosoftEmailProvider implements EmailProviderInterface
 
     private function request(EmailAccount $account): PendingRequest
     {
-        $token = (string) data_get($account->integration->credentials, 'access_token');
-        if ($account->integration->status !== 'active' || $token === '') {
+        $token = $account->integration->status === 'active' ? $this->tokens->accessToken($account->integration) : '';
+        if ($token === '') {
             throw new RuntimeException('The Microsoft email integration is not connected.');
         }
 

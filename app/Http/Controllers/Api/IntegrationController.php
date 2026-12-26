@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\IntegrationRequest;
 use App\Models\Integration;
 use App\Services\IntegrationManager;
+use App\Services\Integrations\OAuthTokenManager;
 use App\Support\ApiResponse;
 use App\Support\AuditService;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,9 @@ class IntegrationController extends Controller
         );
         $credentials = array_replace($integration->credentials ?? [], $submittedCredentials);
         $settings = array_replace($integration->settings ?? [], $data['settings'] ?? []);
+        if (array_intersect_key($submittedCredentials, ['access_token' => true, 'refresh_token' => true]) !== []) {
+            unset($settings[OAuthTokenManager::EXPIRY_SETTING]);
+        }
         $this->assertProvider($integration->provider);
         $status = $data['status'] ?? 'pending';
         unset($data['provider'], $data['credentials'], $data['settings']);
