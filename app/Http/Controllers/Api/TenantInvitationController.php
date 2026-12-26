@@ -10,6 +10,7 @@ use App\Models\TenantInvitation;
 use App\Models\TenantUser;
 use App\Models\User;
 use App\Notifications\TenantInvitationNotification;
+use App\Services\TenantAccessGuard;
 use App\Support\ApiResponse;
 use App\Support\AuditService;
 use App\Support\TenantContext;
@@ -27,6 +28,7 @@ class TenantInvitationController extends Controller
     public function __construct(
         private readonly DatabaseManager $database,
         private readonly AuditService $audit,
+        private readonly TenantAccessGuard $access,
     ) {}
 
     public function index(): JsonResponse
@@ -49,6 +51,7 @@ class TenantInvitationController extends Controller
         $tenantId = app(TenantContext::class)->requireId();
         $email = $request->validated('email');
         $role = Role::query()->where('tenant_id', $tenantId)->findOrFail($request->integer('role_id'));
+        $this->access->assertCanAssign($request->user(), $role);
 
         $alreadyMember = TenantUser::query()
             ->where('tenant_id', $tenantId)
